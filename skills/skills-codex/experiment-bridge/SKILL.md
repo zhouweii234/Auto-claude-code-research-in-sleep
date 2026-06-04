@@ -106,7 +106,14 @@ For each milestone (in order), write the experiment scripts:
 
 Skip this step if `CODE_REVIEW` is `false`.
 
-Before deploying, send the experiment code to a secondary Codex reviewer with xhigh reasoning:
+Before deploying, send the experiment code to a secondary Codex reviewer with xhigh reasoning.
+
+**Large Payload Rule**: Never inline code or plan content into the agent message. Write relevant content to `.aris/tmp/` first.
+
+Before calling the agent:
+1. Write relevant sections from `EXPERIMENT_PLAN.md` to `.aris/tmp/experiment-bridge_plan.md`
+2. Write relevant sections from `FINAL_PROPOSAL.md` to `.aris/tmp/experiment-bridge_proposal.md`
+3. Write experiment scripts paths / snippets to `.aris/tmp/experiment-bridge_scripts.md`
 
 ```text
 spawn_agent:
@@ -114,16 +121,12 @@ spawn_agent:
   message: |
     Review the following experiment implementation for correctness.
 
-    ## Experiment Plan
-    [paste key sections from EXPERIMENT_PLAN.md]
+    Context files — READ THESE FIRST:
+    - Experiment Plan: .aris/tmp/experiment-bridge_plan.md
+    - Method Description: .aris/tmp/experiment-bridge_proposal.md
+    - Implementation: .aris/tmp/experiment-bridge_scripts.md
 
-    ## Method Description
-    [paste from FINAL_PROPOSAL.md]
-
-    ## Implementation
-    [paste the experiment scripts or exact file paths plus relevant snippets]
-
-    Check for:
+    Read all files, then check for:
     1. Does the code correctly implement the method described in the proposal?
     2. Are all hyperparameters from the plan reflected in the code?
     3. Are there logic bugs: wrong loss, wrong data split, missing eval, leakage, metric mismatch?
