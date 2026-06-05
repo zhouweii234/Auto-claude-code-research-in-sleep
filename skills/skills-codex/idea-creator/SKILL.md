@@ -76,7 +76,11 @@ Map the research area to understand what exists and where the gaps are.
 
 ### Phase 2: Idea Generation (brainstorm with external LLM)
 
-Use a secondary Codex agent for divergent thinking:
+**Large Payload Rule**: Never inline the landscape map or gaps into the agent message. Write them to temp files first, then pass file paths.
+
+Before calling the agent:
+1. Write the Phase 1 landscape map to `.aris/tmp/idea-creator_landscape.md`
+2. Write the Phase 1 gaps to `.aris/tmp/idea-creator_gaps.md`
 
 ```
 spawn_agent:
@@ -87,13 +91,11 @@ spawn_agent:
 
     Research direction: [user's direction]
 
-    Here is the current landscape:
-    [paste landscape map from Phase 1]
+    Context files — READ THESE FIRST:
+    - Landscape map: .aris/tmp/idea-creator_landscape.md
+    - Key gaps: .aris/tmp/idea-creator_gaps.md
 
-    Key gaps identified:
-    [paste gaps from Phase 1]
-
-    Generate 8-12 concrete research ideas. For each idea:
+    Read both files, then generate 8-12 concrete research ideas. For each idea:
     1. One-sentence summary
     2. Core hypothesis (what you expect to find and why)
     3. Minimum viable experiment (what's the cheapest way to test this?)
@@ -105,7 +107,7 @@ spawn_agent:
     - Testable with moderate compute (8x RTX 3090 or less)
     - Likely to produce a clear positive OR negative result (both are publishable)
     - Not "apply X to Y" unless the application reveals genuinely surprising insights
-    - Differentiated from the 10-15 papers above
+    - Differentiated from the papers in the landscape map
 
     Be creative but grounded. A great idea is one where the answer matters regardless of which way it goes.
 ```

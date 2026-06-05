@@ -164,6 +164,16 @@ the candidate set that enters Phase 3.
 
 Use the selected reviewer backend (see Reviewer Calling Convention) for divergent thinking.
 
+**IMPORTANT — Large Payload Rule**: The MCP stdio transport has a practical buffer limit (~3,000 chars per call payload). **Never inline the landscape map or gaps into the `prompt` parameter.** Instead, write them to temporary files first, then pass file paths in the prompt. The reviewer reads the files directly — this is also required by the Reviewer Independence Protocol (`shared-references/reviewer-independence.md`).
+
+**Before calling the reviewer:**
+
+1. Write the Phase 1 landscape map to `.aris/tmp/idea-creator_landscape.md`
+2. Write the Phase 1 gaps to `.aris/tmp/idea-creator_gaps.md`
+3. If applicable, write the user's direction to `.aris/tmp/idea-creator_direction.md`
+
+Then call the selected backend:
+
 *For `codex` backend:*
 
 ```
@@ -172,24 +182,14 @@ mcp__codex__codex:
   config: {"model_reasoning_effort": "xhigh"}
   prompt: |
     You are a senior ML researcher brainstorming research ideas.
-```
 
-*For `manual` backend:* use `mcp__manual_review__review` with the exact same prompt text and `config: {"model_reasoning_effort": "xhigh"}`. Save the returned `threadId` for Phase 4 follow-up.
+    Research direction: [user's direction, OR "Read and follow .aris/tmp/idea-creator_direction.md" if direction text > 500 chars]
 
-The brainstorming prompt:
+    Context files — READ THESE FIRST:
+    - Landscape map: .aris/tmp/idea-creator_landscape.md
+    - Key gaps: .aris/tmp/idea-creator_gaps.md
 
-```
-    You are a senior ML researcher brainstorming research ideas.
-
-    Research direction: [user's direction]
-
-    Here is the current landscape:
-    [paste landscape map from Phase 1]
-
-    Key gaps identified:
-    [paste gaps from Phase 1]
-
-    Generate 8-12 concrete research ideas. For each idea:
+    Read both files, then generate 8-12 concrete research ideas. For each idea:
     1. One-sentence summary
     2. Core hypothesis (what you expect to find and why)
     3. Minimum viable experiment (what's the cheapest way to test this?)
@@ -201,10 +201,12 @@ The brainstorming prompt:
     - Testable with moderate compute (8x RTX 3090 or less)
     - Likely to produce a clear positive OR negative result (both are publishable)
     - Not "apply X to Y" unless the application reveals genuinely surprising insights
-    - Differentiated from the 10-15 papers above
+    - Differentiated from the papers in the landscape map
 
     Be creative but grounded. A great idea is one where the answer matters regardless of which way it goes.
 ```
+
+*For `manual` backend:* use `mcp__manual_review__review` with the exact same prompt text and `config: {"model_reasoning_effort": "xhigh"}`. The manual reviewer will also read the files directly. Save the returned `threadId` for Phase 4 follow-up.
 
 Save the threadId for follow-up.
 
@@ -256,13 +258,18 @@ per-idea novelty search:
 1. **Cross-model triage (devil's advocate) — ranks ALL candidates first.**
    Use the selected reviewer backend (see Reviewer Calling Convention). For
    `codex`, use `mcp__codex__codex-reply` (same thread). For `manual`, use
-   `mcp__manual_review__review_reply` with the saved threadId. Pass every
-   candidate with its `prior_work` / `so_what` / `effort_note` annotations:
-   ```
-   Here is the full annotated candidate set (deduped, budget-feasible):
-   [paste all candidates with their prior_work / so_what / effort_note notes]
+   `mcp__manual_review__review_reply` with the saved threadId.
 
-   For each, play devil's advocate:
+   **Large Payload Rule**: Never inline the full candidate set into the prompt.
+   First write all candidates (with their `prior_work` / `so_what` / `effort_note`
+   annotations) to `.aris/tmp/idea-creator_candidates.md`, then pass the file path:
+
+   ```
+   Read the candidate set file at .aris/tmp/idea-creator_candidates.md first.
+   It contains the full annotated candidate set (deduped, budget-feasible)
+   with prior_work / so_what / effort_note notes.
+
+   For each candidate, play devil's advocate:
    - What's the strongest objection a reviewer would raise?
    - What's the most likely failure mode?
    - Is the prior_work note a real novelty problem, or differentiable?

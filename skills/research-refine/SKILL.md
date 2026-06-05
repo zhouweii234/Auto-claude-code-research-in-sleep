@@ -317,6 +317,8 @@ Use this structure:
 
 Send the full proposal to GPT-5.5 for an **elegance-first, frontier-aware, method-first** review. The reviewer should spend most of the critique budget on the method itself, not on expanding the experiment menu.
 
+**Large Payload Rule**: The full proposal from Phase 1 is likely 3,000+ characters — never inline it into the `prompt` parameter. Write the proposal to `.aris/tmp/research-refine_proposal.md` first, then pass the file path.
+
 ```
 mcp__codex__codex:
   model: REVIEWER_MODEL
@@ -343,7 +345,7 @@ mcp__codex__codex:
     call that out explicitly as drift instead of treating it as a normal revision request.
 
     === PROPOSAL ===
-    [Paste the FULL proposal from Phase 1]
+    Read the full proposal at: .aris/tmp/research-refine_proposal.md
     === END PROPOSAL ===
 
     Score these 7 dimensions from 1-10:
@@ -494,7 +496,7 @@ Save to `refine-logs/round-N-refinement.md`:
 
 ### Phase 4: Re-evaluation (Round 2+)
 
-Send the revised proposal back to GPT-5.5 in the **same thread**:
+Write the revised proposal to `.aris/tmp/research-refine_proposal.md` (overwrite), then send it back to GPT-5.5 in the **same thread**:
 
 ```
 mcp__codex__codex-reply:
@@ -514,7 +516,7 @@ mcp__codex__codex-reply:
     3. [Simplification / modernization / pushback if any]
 
     === REVISED PROPOSAL ===
-    [Paste the FULL revised proposal]
+    Read the full revised proposal at: .aris/tmp/research-refine_proposal.md
     === END REVISED PROPOSAL ===
 
     Please:

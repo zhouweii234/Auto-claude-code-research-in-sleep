@@ -106,7 +106,16 @@ For each milestone (in order), write the experiment scripts:
 
 **Skip this step if `CODE_REVIEW` is `false`.**
 
-Before deploying, send the experiment code to GPT-5.5 xhigh for review:
+Before deploying, send the experiment code to GPT-5.5 xhigh for review.
+
+**Large Payload Rule**: Never inline code or plan content into the `prompt` parameter. Write the relevant files to `.aris/tmp/` first, then pass file paths.
+
+Before calling the reviewer:
+1. Write relevant sections from `EXPERIMENT_PLAN.md` to `.aris/tmp/experiment-bridge_plan.md`
+2. Write relevant sections from `FINAL_PROPOSAL.md` to `.aris/tmp/experiment-bridge_proposal.md`
+3. Write the experiment scripts (or just file paths if the scripts are large) to `.aris/tmp/experiment-bridge_scripts.md`
+
+Then:
 
 ```
 mcp__codex__codex:
@@ -114,16 +123,12 @@ mcp__codex__codex:
   prompt: |
     Review the following experiment implementation for correctness.
 
-    ## Experiment Plan:
-    [paste key sections from EXPERIMENT_PLAN.md]
+    Context files — READ THESE FIRST:
+    - Experiment Plan: .aris/tmp/experiment-bridge_plan.md
+    - Method Description: .aris/tmp/experiment-bridge_proposal.md
+    - Implementation: .aris/tmp/experiment-bridge_scripts.md
 
-    ## Method Description:
-    [paste from FINAL_PROPOSAL.md]
-
-    ## Implementation:
-    [paste the experiment scripts]
-
-    Check for:
+    Read all files, then check for:
     1. Does the code correctly implement the method described in the proposal?
     2. Are all hyperparameters from the plan reflected in the code?
     3. Are there any logic bugs (wrong loss function, incorrect data split, missing eval)?
