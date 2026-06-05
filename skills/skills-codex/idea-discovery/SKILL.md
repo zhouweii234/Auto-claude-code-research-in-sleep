@@ -31,8 +31,56 @@ Each phase builds on the previous one's output. The final deliverables are a val
 - **OUTPUT_DIR = `idea-stage/`** — All idea-stage outputs go here. Create the directory if it doesn't exist.
 - **REF_PAPER = false** — Reference paper to base ideas on. Accepts a local PDF path, arXiv URL, or paper URL. When set, summarize it first and use it as idea-generation context.
 - **RENDER_HTML = true** — When `true` (default), auto-render `idea-stage/IDEA_REPORT.md` to HTML at workflow end via `/render-html`. Uses `--no-review` (source already passed novelty + cross-model review during Phase 3). Set `false` to skip, or pass `— render html: false`.
+- **EVIDENCE_GATE = true** — When `true` (default), each sub-skill stage records per-stage state to `.aris/runs/<run_id>.json` (the `/research-pipeline` convention), and the final report is **blocked** unless every stage reached `accepted`. A stage performed inline instead of via its sub-skill cannot be `accepted` and therefore forces a visible `BLOCKED` report instead of silently degrading. See **Evidence Gate** below. Set `false` only for a throwaway scratch run.
 
 > 💡 These are defaults. Override by telling the skill, e.g., `/idea-discovery "topic" — ref paper: https://arxiv.org/abs/2406.04329` or `/idea-discovery "topic" — compact: true`.
+
+## Evidence Gate (REQUIRED when `EVIDENCE_GATE = true`)
+
+> **Why this exists.** Every phase below is performed by a **sub-skill** — not by reproducing the sub-skill's
+> work inline. Nothing in natural language structurally stops an executor from skipping a sub-skill and still
+> emitting a complete-looking `IDEA_REPORT.md`, and **silent degradation is worse than a hard failure** because
+> the output *looks* done (#284 Q4). This gate makes a skipped stage **structurally visible**: a stage not
+> actually run by its sub-skill has no review verdict id to record, so it cannot be marked `accepted`, and any
+> unaccepted stage forces a `BLOCKED` report.
+
+This reuses the `/research-pipeline` resumable-run convention verbatim — see
+[`resumable-runs.md`](../../shared-references/resumable-runs.md) and
+[`acceptance-gate.md`](../../shared-references/acceptance-gate.md) ("a loop can DRIVE resume, it cannot ACQUIT").
+
+**Resolve the helper:** `.aris/tools/run_state.py` → `tools/run_state.py` → `$ARIS_REPO/tools/run_state.py`.
+If it cannot be resolved, **warn and continue, but the Phase 5 report MUST carry
+`⛔ BLOCKED: evidence-gate helper unresolved`** — never silently drop the gate.
+
+**At run start:** derive `<run_id>` from the direction slug + today's date, then
+`run_state.py start <root> <run_id> --phases "research-lit,idea-creator,novelty-check,research-review,research-refine-pipeline"`.
+
+**Per phase:** `set <phase> running` on entry → invoke the sub-skill → once its artifact is written
+`set <phase> done --artifact <path>` → **only after the phase's cross-model / deterministic gate returns a
+positive verdict** call `accept`:
+
+```
+run_state.py set    <root> <run_id> <phase> running
+run_state.py set    <root> <run_id> <phase> done   --artifact idea-stage/IDEA_REPORT.md
+run_state.py accept <root> <run_id> <phase> --verdict-id <durable-handle> --reviewer <name>
+```
+
+**What `accept`s each phase** (the verdict id is a **durable handle** — a secondary-Codex review trace id, or
+the path/sha of a deterministic verifier report — never a bare label):
+
+| phase | `done` when its sub-skill wrote… | `accepted` by | reviewer record |
+|-------|-----------------------------------|---------------|-----------------|
+| `research-lit` | landscape folded into report + `papers.json` of cited works | **deterministic** `verify_papers.py` verdict ≠ `BLOCKED` (research-lit Step 1.5) | `deterministic:verify_papers.py` + `verified.json` sha |
+| `idea-creator` | ranked ideas in `IDEA_REPORT.md` | `/idea-creator`'s own secondary-Codex brainstorm + novelty review | `codex-<REVIEWER_MODEL>` + trace id |
+| `novelty-check` | novelty verdict + differentiation folded in | `/novelty-check`'s secondary-Codex cross-verification | `codex-<REVIEWER_MODEL>` + trace id |
+| `research-review` | reviewer feedback + score folded in | `/research-review`'s secondary-Codex review trace | `codex-<REVIEWER_MODEL>` + trace id |
+| `research-refine-pipeline` | the 6 `refine-logs/` files written | `/research-refine-pipeline`'s final-round review verdict (score ≥ its gate) | `codex-<REVIEWER_MODEL>` + trace id |
+
+**You must NEVER `accept` your own inline work.** `accept` *requires* a real review `verdict_id` (or a
+deterministic verifier report) and `run_state.py` warns when the reviewer looks like the executor's own family.
+So if you reproduce a phase inline instead of invoking its sub-skill, you will have **no durable verdict id to
+record** → the phase stays `done`/`pending` → the Phase 5 report gate emits `BLOCKED`. **Inline reproduction is
+not a shortcut; it is a self-reported, unaccepted stage.**
 
 ## Pipeline
 
@@ -51,6 +99,12 @@ Before starting any other phase, check for a detailed research brief in the proj
 4. If both `RESEARCH_BRIEF.md` and one-line `$ARGUMENTS` exist, merge them: the brief has priority for details, and the argument sets the direction.
 
 If no brief exists, proceed normally with `$ARGUMENTS` as the research direction.
+
+**Then start the evidence-gate run** (when `EVIDENCE_GATE = true`): resolve `run_state.py` and call
+`run_state.py start <root> <run_id> --phases "research-lit,idea-creator,novelty-check,research-review,research-refine-pipeline"`
+with `<run_id>` = direction-slug + date. From here on, each phase opens with `set <phase> running` and closes
+with `set <phase> done` + `accept` per the **Evidence Gate** table above. (Phases 0 / 0.5 / 5 / 5.5 are
+orchestrator-internal and are not tracked phases.)
 
 Recommended template:
 
@@ -110,16 +164,25 @@ Use `idea-stage/REF_PAPER_SUMMARY.md` as additional context in both Phase 1 and 
 
 ### Phase 1: Literature Survey
 
+> 🚦 **Evidence gate.** `set research-lit running`. Invoke `/research-lit` as a real sub-skill — do **not**
+> reproduce the survey inline. An inline survey produces no `verify_papers.py`-backed `papers.json`, so the
+> stage cannot be `accepted` and the Phase 5 report will be `BLOCKED`. After it returns:
+> `set research-lit done --artifact idea-stage/IDEA_REPORT.md`, run `verify_papers.py` over the cited works
+> (research-lit Step 1.5), and on a non-`BLOCKED` verdict
+> `accept research-lit --verdict-id <verified.json sha> --reviewer deterministic:verify_papers.py`.
+
 Invoke `/research-lit` to map the research landscape:
 
 ```
 /research-lit "$ARGUMENTS"
 ```
 
-**What this does:**
+**What `/research-lit` does** (the sub-skill's job — these bullets describe *its* internals so you can read its
+output, **not** a recipe to run inline):
 - Search arXiv, Google Scholar, Semantic Scholar for recent papers
 - Build a landscape map: sub-directions, approaches, open problems
 - Identify structural gaps and recurring limitations
+- Run its Step 1.5 `verify_papers.py` anti-hallucination gate over candidate citations
 - Output a literature summary (saved to working notes)
 
 **🚦 Checkpoint:** Present the landscape summary to the user. Ask:
@@ -136,6 +199,12 @@ Does this match your understanding? Should I adjust the scope before generating 
 - **User requests changes** (e.g., "focus more on X", "ignore Y", "too broad") → refine the search with updated queries, re-run `/research-lit` with adjusted scope, and present again. Repeat until the user is satisfied.
 
 ### Phase 2: Idea Generation + Filtering + Pilots
+
+> 🚦 **Evidence gate.** `set idea-creator running`. Invoke `/idea-creator` as a real sub-skill; it runs its own
+> GPT-5.5 brainstorm + devil's-advocate via a secondary Codex agent. After it returns:
+> `set idea-creator done --artifact idea-stage/IDEA_REPORT.md`, then
+> `accept idea-creator --verdict-id codex:<trace-id> --reviewer codex-<REVIEWER_MODEL>`. No review trace id ⇒
+> ideas were improvised inline ⇒ leave it `done` (the report will show `BLOCKED`).
 
 Invoke `/idea-creator` with the landscape context and `idea-stage/REF_PAPER_SUMMARY.md` if available:
 
@@ -171,6 +240,11 @@ Which ideas should I validate further? Or should I regenerate with different con
 
 ### Phase 3: Deep Novelty Verification
 
+> 🚦 **Evidence gate.** `set novelty-check running`. Invoke `/novelty-check` as a real sub-skill (it
+> cross-verifies via a secondary Codex agent). After it returns:
+> `set novelty-check done --artifact idea-stage/IDEA_REPORT.md`, then
+> `accept novelty-check --verdict-id codex:<trace-id> --reviewer codex-<REVIEWER_MODEL>`.
+
 For each top idea (positive pilot signal), run a thorough novelty check:
 
 ```
@@ -188,6 +262,11 @@ For each top idea (positive pilot signal), run a thorough novelty check:
 
 ### Phase 4: External Critical Review
 
+> 🚦 **Evidence gate.** `set research-review running`. Invoke `/research-review` as a real sub-skill; it saves
+> its review trace under `.aris/traces/…`. After it returns:
+> `set research-review done --artifact idea-stage/IDEA_REPORT.md`, then
+> `accept research-review --verdict-id <trace-path> --reviewer codex-<REVIEWER_MODEL>`.
+
 For the surviving top idea(s), get brutal feedback:
 
 ```
@@ -202,6 +281,13 @@ For the surviving top idea(s), get brutal feedback:
 **Update `idea-stage/IDEA_REPORT.md`** with reviewer feedback and revised plan.
 
 ### Phase 4.5: Method Refinement + Experiment Planning
+
+> 🚦 **Evidence gate.** `set research-refine-pipeline running`. Invoke `/research-refine-pipeline` as a real
+> sub-skill; it must write all **six** `refine-logs/` files (`FINAL_PROPOSAL.md`, `REVIEW_SUMMARY.md`,
+> `REFINEMENT_REPORT.md`, `EXPERIMENT_PLAN.md`, `EXPERIMENT_TRACKER.md`, `PIPELINE_SUMMARY.md`). After it
+> returns: `set research-refine-pipeline done --artifact refine-logs/FINAL_PROPOSAL.md`, then — only if all six
+> files exist **and** the final-round verdict cleared its gate —
+> `accept research-refine-pipeline --verdict-id codex:<trace-id> --reviewer codex-<REVIEWER_MODEL>`.
 
 After review, refine the top idea into a concrete proposal and plan experiments:
 
@@ -234,6 +320,19 @@ Proceed to implementation? Or adjust the proposal?
 
 ### Phase 5: Final Report
 
+**🚦 Report gate (REQUIRED when `EVIDENCE_GATE = true`) — run this BEFORE writing the Executive Summary.**
+Run `run_state.py status <root> <run_id>` and inspect every tracked phase:
+
+- **If all five phases are `accepted`** → proceed; fill the Run Evidence Ledger below and write the report normally.
+- **If any phase is not in {`accepted`, `skipped`}** → the run is **NOT complete**. The report MUST open with an
+  `⛔ BLOCKED` section naming each unaccepted phase and why (no sub-skill artifact / no review verdict id /
+  `verify_papers.py` returned BLOCKED / helper unresolved). Do **not** present the report as finished, do **not**
+  emit the COMPACT/HTML "done" artifacts as if complete, and tell the user exactly which stage to re-run via its
+  sub-skill.
+
+> This is the whole point of the gate: silent degradation becomes a loud, visible `BLOCKED`. If you reproduced a
+> phase inline, you have no `accept`able verdict id, so you land here — by design.
+
 Finalize `idea-stage/IDEA_REPORT.md` with all accumulated information:
 
 ```markdown
@@ -242,6 +341,17 @@ Finalize `idea-stage/IDEA_REPORT.md` with all accumulated information:
 **Direction**: $ARGUMENTS
 **Date**: [today]
 **Pipeline**: research-lit → idea-creator → novelty-check → research-review → research-refine-pipeline
+
+## Run Evidence Ledger
+<!-- REQUIRED when EVIDENCE_GATE=true. Mirror of run_state.py status; every row must read `accepted`
+     (or `skipped`) or the run is BLOCKED. Inline-performed stages have no verdict_id and cannot appear accepted. -->
+| Phase | Status | Accepted by (reviewer) | Verdict id / artifact |
+|-------|--------|------------------------|-----------------------|
+| research-lit | accepted | deterministic:verify_papers.py | [verified.json sha] |
+| idea-creator | accepted | codex-[REVIEWER_MODEL] | [review trace id] |
+| novelty-check | accepted | codex-[REVIEWER_MODEL] | [review trace id] |
+| research-review | accepted | codex-[REVIEWER_MODEL] | [trace path] |
+| research-refine-pipeline | accepted | codex-[REVIEWER_MODEL] | [review trace id] |
 
 ## Executive Summary
 [2-3 sentences: best idea, key evidence, recommended next step]
@@ -319,7 +429,7 @@ After finalizing `idea-stage/IDEA_REPORT.md` (and the optional `IDEA_CANDIDATES.
 
 - **Large file handling**: If the Write tool fails due to file size, immediately retry using Bash (`cat << 'EOF' > file`) to write in chunks. Do NOT ask the user for permission — just do it silently.
 
-- **Don't skip phases.** Each phase filters and validates — skipping leads to wasted effort later.
+- **Don't skip phases, and don't inline them.** Each phase is run by its **sub-skill**, then recorded with `run_state.py` (`set running` → `set done` → `accept`). Reproducing a phase inline produces no review verdict id, so it cannot be `accepted` and the Phase 5 report gate will mark the run `BLOCKED` (see **Evidence Gate**). Skipping/inlining is structurally caught, not silently tolerated.
 - **Checkpoint between phases.** Briefly summarize what was found before moving on.
 - **Kill ideas early.** It's better to kill 10 bad ideas in Phase 3 than to implement one and fail.
 - **Empirical signal > theoretical appeal.** An idea with a positive pilot outranks a "sounds great" idea without evidence.
