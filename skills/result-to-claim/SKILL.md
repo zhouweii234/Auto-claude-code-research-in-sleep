@@ -109,12 +109,22 @@ gate DRIVES, it does not ACQUIT).
 
 ### Step 2: Codex Judgment
 
-Send the collected results to Codex for objective evaluation:
+Write the full evaluation brief to `RESULT_TO_CLAIM_REQUEST.md`, then send Codex a
+path-only prompt — keep the MCP payload short so large result sets never hit the
+Windows >3000-char stdio hang (#286):
 
 ```
 mcp__codex__codex:
   config: {"model_reasoning_effort": "xhigh"}
   prompt: |
+    Read the result-to-claim brief at <absolute path to RESULT_TO_CLAIM_REQUEST.md>.
+    Executor notes are not evidence beyond the files they cite, so verify the
+    referenced result files before judging.
+```
+
+`RESULT_TO_CLAIM_REQUEST.md` must contain the full evaluation request:
+
+```
     RESULT-TO-CLAIM EVALUATION
 
     I need you to judge whether experimental results support the intended claim.
@@ -125,7 +135,7 @@ mcp__codex__codex:
     [list experiments with method, dataset, metrics]
 
     Results:
-    [paste key numbers, comparison deltas, significance]
+    [key numbers, comparison deltas, significance]
 
     Evidence pre-check (deterministic, from Step 1.5):
     [per-claim: <id> → verified | value_not_found | path_missing.

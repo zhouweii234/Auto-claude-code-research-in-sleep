@@ -39,6 +39,30 @@ def test_mainline_large_payload_skills_prefer_path_only_codex_prompts() -> None:
             "NOVELTY_DOSSIER.md",
             "Read the novelty dossier at <absolute path",
         ],
+        # paper-pipeline skills ported to the bundle-file pattern (#286 follow-up)
+        "auto-paper-improvement-loop": [
+            "PAPER_REVIEW_REQUEST_ROUND_1.md",
+            "Read the paper review brief at <absolute path",
+            "PAPER_REVIEW_REQUEST_ROUND_2.md",
+        ],
+        "proof-checker": [
+            "PROOF_REVIEW_REQUEST.md",
+            "Read the proof review brief at <absolute path",
+            "PROOF_REVIEW_BLIND.md",
+            "Read the blind-review brief at <absolute path",
+        ],
+        "citation-audit": [
+            ".aris/tmp/citation-audit/<key>_request.md",
+            "Read the citation-audit brief at <absolute path",
+        ],
+        "paper-claim-audit": [
+            "PAPER_CLAIM_AUDIT_REQUEST.md",
+            "Read the claim-audit brief at <absolute path",
+        ],
+        "result-to-claim": [
+            "RESULT_TO_CLAIM_REQUEST.md",
+            "Read the result-to-claim brief at <absolute path",
+        ],
     }
 
     for skill, needles in checks.items():
@@ -63,6 +87,16 @@ def test_mainline_large_payload_skills_remove_inline_paste_placeholders() -> Non
         ],
         "grant-proposal": [
             "[PASTE FULL PROPOSAL TEXT]",
+        ],
+        "citation-audit": [
+            "[paste extracted contexts]",
+        ],
+        "proof-checker": [
+            "[FULL PROOF CONTENT HERE]",
+            "[FIXED SECTION ONLY]",
+        ],
+        "result-to-claim": [
+            "[paste key numbers, comparison deltas, significance]",
         ],
     }
 

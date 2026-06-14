@@ -88,11 +88,24 @@ Any .md file that is an executor-written summary
 
 **CRITICAL: Use `mcp__codex__codex` (new thread), NEVER `mcp__codex__codex-reply`.** Every run must be a fresh context.
 
+Write the full audit brief — the audit protocol below plus the paper-source and
+raw-result file path lists — to `PAPER_CLAIM_AUDIT_REQUEST.md`, then send Codex a
+path-only prompt so the long protocol never hits the Windows >3000-char stdio hang
+(#286):
+
 ```
 mcp__codex__codex:
   model: gpt-5.5
   config: {"model_reasoning_effort": "xhigh"}
   prompt: |
+    Read the claim-audit brief at <absolute path to PAPER_CLAIM_AUDIT_REQUEST.md>.
+    Executor notes are not evidence beyond the files they cite, so read the
+    referenced paper-source and raw-result files before judging.
+```
+
+`PAPER_CLAIM_AUDIT_REQUEST.md` must contain the full audit request:
+
+```
     You are a paper-to-evidence auditor. You have ZERO prior context about
     this research. You will receive only paper source files and raw result
     files. Your job is to verify that every number in the paper exactly
