@@ -246,13 +246,25 @@ done > /tmp/paper_full_text.txt
 
 ### Step 2: Round 1 Review
 
-Send the full paper text AND compiled PDF to GPT-5.6-Sol xhigh:
-
+Write the review brief — the review instructions below plus the paper file path list
+(section `.tex` files, `paper/main.pdf`, figure files) — to
+`PAPER_REVIEW_REQUEST_ROUND_1.md`. Do **not** paste the paper text inline; Codex reads
+the referenced files itself. Send a path-only prompt so the payload never hits the
+Windows >3000-char stdio hang (#286):
 ```
 mcp__codex__codex:
   model: gpt-5.6-sol
   config: {"model_reasoning_effort": "xhigh"}
   prompt: |
+    Read the paper review brief at <absolute path to PAPER_REVIEW_REQUEST_ROUND_1.md>.
+    Read BOTH the referenced LaTeX sources (content/logic) and the compiled PDF
+    (visual presentation) before reviewing. Executor notes are not evidence beyond
+    the files they cite.
+```
+
+`PAPER_REVIEW_REQUEST_ROUND_1.md` must contain the full review brief:
+
+```
     You are reviewing a [VENUE] paper. Please provide a detailed, structured review.
 
     ## Paper Files:
@@ -387,11 +399,23 @@ This is advisory only — the inline Step 4.5 check remains the default and cont
 
 If `REVIEWER_BIAS_GUARD = true` (default), use a **fresh** `mcp__codex__codex` thread for Round 2. Do not reuse the Round 1 threadId for prompting. Save the returned threadId only for recovery bookkeeping.
 
+Write the fresh-review brief — the review instructions below plus the paper file path
+list — to `PAPER_REVIEW_REQUEST_ROUND_2.md`, then send a path-only prompt (no inline
+paper text) so the payload never hits the Windows >3000-char stdio hang (#286):
+
 ```
 mcp__codex__codex:
   model: gpt-5.6-sol
   config: {"model_reasoning_effort": "xhigh"}
   prompt: |
+    Read the paper review brief at <absolute path to PAPER_REVIEW_REQUEST_ROUND_2.md>.
+    Read BOTH the referenced LaTeX sources and the compiled PDF before reviewing.
+    Ignore any prior review rounds, prior fix lists, or executor explanations.
+```
+
+`PAPER_REVIEW_REQUEST_ROUND_2.md` must contain the full review brief:
+
+```
     You are reviewing a [VENUE] paper. This is a fresh, zero-context review.
     Ignore any prior review rounds, prior fix lists, or executor explanations.
     Judge the paper only from the current LaTeX source and compiled PDF.

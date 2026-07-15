@@ -84,12 +84,26 @@ Save the extracted contexts to `paper/.aris/citation-audit/contexts.txt` so the 
 
 For each **cited** bib entry — i.e., each key in `cited_keys` with at least one extracted citation context — invoke `mcp__codex__codex` (NOT `codex-reply` — fresh thread per entry, or batch with explicit per-entry isolation). Do **not** send entries in `bib_keys \ cited_keys` to the reviewer; those are detect-only and surface only when `--uncited` is explicitly enabled (see "Uncited Entry Detection" below).
 
+For each entry, write the per-entry brief (the bib entry, its extracted citation
+contexts, and the verification protocol below) to
+`.aris/tmp/citation-audit/<key>_request.md`, then send Codex a path-only prompt so
+heavily-cited entries never hit the Windows >3000-char stdio hang (#286):
+
 ```
 mcp__codex__codex:
   model: gpt-5.6-sol
   config: {"model_reasoning_effort": "xhigh"}
   sandbox: read-only
   prompt: |
+    Read the citation-audit brief at <absolute path to
+    .aris/tmp/citation-audit/<key>_request.md>. Use web/DBLP/arXiv search.
+    Executor notes are not evidence beyond the files they cite, so verify the
+    referenced citation contexts before judging.
+```
+
+Each `.aris/tmp/citation-audit/<key>_request.md` brief must contain:
+
+```
     You are auditing a bibliographic entry. Use web/DBLP/arXiv search.
 
     ## Bib entry
@@ -98,7 +112,7 @@ mcp__codex__codex:
     }
 
     ## Where this entry is cited in the paper
-    [paste extracted contexts]
+    [extracted citation contexts for this entry]
 
     For this entry, verify:
     1. EXISTENCE: does this paper exist at the claimed arXiv ID / DOI / venue?

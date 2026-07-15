@@ -255,7 +255,26 @@ Submit the **complete proof content** with the checklist below, using the select
 
 For `codex`, call `mcp__codex__codex`. For `manual`, call `mcp__manual_review__review`. Always pin `model: gpt-5.6-sol` + `config: {"model_reasoning_effort": "ultra"}` (deep-audit tier).
 
-Use this exact prompt for both backends:
+Write the full review brief — the mandatory-checks checklist below **plus the
+complete proof content** (and the `--deep-fix` block if opted in) — to
+`PROOF_REVIEW_REQUEST.md`, then keep the MCP payload short by sending only the path
+so the proof text never hits the Windows >3000-char stdio hang (#286):
+
+```
+mcp__codex__codex:
+  model: gpt-5.6-sol
+  config: {"model_reasoning_effort": "ultra"}
+  prompt: |
+    Read the proof review brief at <absolute path to PROOF_REVIEW_REQUEST.md>.
+    Executor notes are not evidence beyond the files they cite, so verify the
+    referenced proof content before judging.
+```
+
+For the `manual` backend, call `mcp__manual_review__review` with the same brief: if
+the manual UI supports attachments, attach `PROOF_REVIEW_REQUEST.md`; otherwise
+paste its contents inline (remote web UIs cannot read local paths).
+
+`PROOF_REVIEW_REQUEST.md` must contain this exact review brief:
 
 ```
     You are performing a rigorous mathematical proof review. For EVERY theorem,
@@ -293,12 +312,12 @@ Use this exact prompt for both backends:
     - affects: which downstream results break if this is wrong
     - minimal_fix: how to fix it
 
-    [FULL PROOF CONTENT HERE]
+    [the complete proof content]
 ```
 
 #### Phase 1 addendum — `--deep-fix` opt-in
 
-If the user passed `--deep-fix` on invocation, append the following block to the reviewer prompt **after** the OUTPUT FORMAT block above (do **not** modify the original block; the new fields are additive). Default invocations skip this block entirely and emit the original output schema unchanged.
+If the user passed `--deep-fix` on invocation, append the following block to the review brief (`PROOF_REVIEW_REQUEST.md`) **after** the OUTPUT FORMAT block above (do **not** modify the original block; the new fields are additive). Default invocations skip this block entirely and emit the original output schema unchanged.
 
 ```
     ## DEEP-FIX OUTPUT (opt-in, only when --deep-fix is set)
@@ -424,7 +443,13 @@ pdflatex -interaction=nonstopmode <file>.tex 2>&1 | grep -E "Error|Warning|undef
 
 ### Phase 3: Re-Review (reviewer backend, ultra reasoning)
 
-Continue with the selected backend. For `codex`, use `mcp__codex__codex-reply` with the saved threadId. For `manual`, use `mcp__manual_review__review_reply` with the saved threadId. Include fix summaries. Request the same mandatory checklist.
+Continue with the selected backend. Write the updated round brief — the fix
+summaries plus the same mandatory checklist — to `PROOF_REVIEW_ROUND_N.md`, then send
+only the path so the follow-up payload never hits the Windows >3000-char stdio hang
+(#286). For `codex`, use `mcp__codex__codex-reply` with the saved threadId and prompt
+`Read the updated proof review brief at <absolute path to PROOF_REVIEW_ROUND_N.md>.`
+For `manual`, use `mcp__manual_review__review_reply` with the saved threadId, attaching
+that same file if the UI supports it (otherwise paste it inline).
 
 Check acceptance gate. If not met, repeat Phases 2-3 (up to MAX_REVIEW_ROUNDS).
 
@@ -445,7 +470,9 @@ For any fix that resolved a FATAL or CRITICAL issue, submit the **fixed section 
 *For codex:* start a fresh `mcp__codex__codex` thread.
 *For manual:* start a fresh `mcp__manual_review__review` thread.
 
-The blind review prompt:
+Write the fixed section alone to `PROOF_REVIEW_BLIND.md` (no prior critique), then
+send a path-only blind-review prompt so the section text never hits the Windows
+>3000-char stdio hang (#286):
 
 ```
 [Codex:]
@@ -453,11 +480,15 @@ mcp__codex__codex:
   model: gpt-5.6-sol
   config: {"model_reasoning_effort": "ultra"}
   prompt: |
-    Blind review of the following proof section. You have NOT seen any prior
-    review or discussion. Check every step for correctness, hidden assumptions,
-    illegal interchanges, and counterexamples.
-    [FIXED SECTION ONLY]
+    Read the blind-review brief at <absolute path to PROOF_REVIEW_BLIND.md>. This is
+    a blind review: you have NOT seen any prior review or discussion. Check every
+    step for correctness, hidden assumptions, illegal interchanges, and
+    counterexamples.
 ```
+
+`PROOF_REVIEW_BLIND.md` must contain only the fixed proof section (no critique). For
+the `manual` backend, attach that same file if the UI supports it; otherwise paste
+its contents inline.
 
 If the blind reviewer finds new issues, re-enter Phase 2.
 

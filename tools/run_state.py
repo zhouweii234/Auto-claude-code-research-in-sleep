@@ -75,6 +75,23 @@ def _terminal_statuses(state: dict) -> set:
     return base
 
 
+def _force_utf8_io() -> None:
+    """Make stdout/stderr UTF-8 + lenient so the emoji status glyphs (▶ ✓ ✅)
+    can never crash the process on a legacy console codepage (e.g. Windows
+    GBK/cp936, where the default writer raises UnicodeEncodeError and the
+    process exits non-zero). A status print must not be reported as a *failure*
+    just because the terminal cannot render an emoji: idea-discovery's evidence
+    gate shells out to this helper and keys off its exit code, so a cosmetic
+    encoding error must not look like a failed gate call. The state file is
+    already written before these prints, so this only protects the report path.
+    Best-effort: if a stream cannot be reconfigured, leave it unchanged."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[attr-defined]
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def _now() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -322,6 +339,7 @@ def _print_status(state: dict) -> None:
 
 
 def main() -> int:
+    _force_utf8_io()
     ap = argparse.ArgumentParser(description="ARIS resumable run-state (done vs accepted).")
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("start"); s.add_argument("root"); s.add_argument("run_id"); s.add_argument("--phases", required=True, help="comma-separated phase names"); s.add_argument("--executor", default="claude"); s.add_argument("--provisional-advances", action="store_true", help="per-run policy: let a same-family provisional verdict close a phase for resume (Codex-native mirror only; mainline default keeps cross-family-only advance)")

@@ -112,13 +112,27 @@ gate DRIVES, it does not ACQUIT).
 
 ### Step 2: Codex Judgment
 
-Send the collected results to Codex for objective evaluation. Include ONLY claims that passed the Step 1.5 pre-check — claims already terminally rejected (`evidence_not_found`) keep their deterministic verdict and are NOT re-litigated here:
+Write the full evaluation brief to `RESULT_TO_CLAIM_REQUEST.md`, then send Codex a
+path-only prompt — keep the MCP payload short so large result sets never hit the
+Windows >3000-char stdio hang (#286):
+
+Include ONLY claims that passed the Step 1.5 pre-check in this brief. Claims already
+terminally rejected (`evidence_not_found`) keep their deterministic verdict and are
+NOT re-litigated by Codex.
 
 ```
 mcp__codex__codex:
   model: gpt-5.6-sol
   config: {"model_reasoning_effort": "ultra"}
   prompt: |
+    Read the result-to-claim brief at <absolute path to RESULT_TO_CLAIM_REQUEST.md>.
+    Executor notes are not evidence beyond the files they cite, so verify the
+    referenced result files before judging.
+```
+
+`RESULT_TO_CLAIM_REQUEST.md` must contain the full evaluation request:
+
+```
     RESULT-TO-CLAIM EVALUATION
 
     I need you to judge whether experimental results support the intended claim.
@@ -129,7 +143,7 @@ mcp__codex__codex:
     [list experiments with method, dataset, metrics]
 
     Results:
-    [paste key numbers, comparison deltas, significance]
+    [key numbers, comparison deltas, significance]
 
     Evidence pre-check (deterministic, from Step 1.5):
     [per-claim: <id> → verified | value_not_found | path_missing.

@@ -470,6 +470,26 @@ def test_codex_medium_risk_skills_preserve_claude_semantics() -> None:
     assert not failures, "Medium-risk Codex skills must preserve Claude semantics:\n" + "\n".join(failures)
 
 
+def test_codex_idea_discovery_evidence_gate_uses_provisional_semantics() -> None:
+    codex_text = read(CODEX_SKILLS / "idea-discovery" / "SKILL.md")
+    main_text = read(MAIN_SKILLS / "idea-discovery" / "SKILL.md")
+
+    assert "--executor codex-gpt-5.6-sol --provisional-advances" in codex_text
+    for phase in (
+        "idea-creator",
+        "novelty-check",
+        "research-review",
+        "research-refine-pipeline",
+    ):
+        assert f"mark-provisional {phase}" in codex_text
+        assert f"accept {phase}" not in codex_text
+    assert "| idea-creator | provisional |" in codex_text
+    assert "| research-refine-pipeline | provisional |" in codex_text
+
+    assert "--provisional-advances" not in main_text
+    assert "accept idea-creator" in main_text
+    assert "mark-provisional idea-creator" not in main_text
+
 def test_codex_optional_helpers_are_guarded() -> None:
     checks = {
         "research-lit": [
